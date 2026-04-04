@@ -1,0 +1,1 @@
+# quartus-mcp server package

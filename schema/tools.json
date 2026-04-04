@@ -1,0 +1,120 @@
+{
+  "name": "quartus-mcp",
+  "version": "0.2.0",
+  "tools": [
+    {
+      "name": "quartus_find_installation",
+      "description": "Detect Quartus installations and candidate CLI binaries on the local Windows host.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_new_project",
+      "description": "Create a new Quartus project scaffold with starter HDL files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_name": { "type": "string" },
+          "root_path": { "type": "string" },
+          "top_entity": { "type": "string" },
+          "device": { "type": "string" },
+          "language": { "type": "string", "enum": ["verilog", "vhdl"] }
+        },
+        "required": ["project_name", "root_path", "top_entity", "language"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_list_project_files",
+      "description": "List Quartus project files under a project root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": { "type": "string" }
+        },
+        "required": ["project_path"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_add_source_file",
+      "description": "Write an HDL source file to disk and register it in the project .qsf.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": { "type": "string" },
+          "relative_path": { "type": "string" },
+          "language": { "type": "string", "enum": ["verilog", "vhdl"] },
+          "template_kind": { "type": "string" },
+          "contents": { "type": "string" }
+        },
+        "required": ["project_path", "relative_path", "language"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_set_top_entity",
+      "description": "Set or update the TOP_LEVEL_ENTITY assignment in the project .qsf.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": { "type": "string" },
+          "top_entity": { "type": "string" }
+        },
+        "required": ["project_path", "top_entity"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_build",
+      "description": "Run a Quartus build via Tcl script and return logs plus a summarized result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": { "type": "string" },
+          "top_entity": { "type": "string" },
+          "mode": { "type": "string", "enum": ["compile", "map", "fit", "sta"] }
+        },
+        "required": ["project_path", "mode"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_read_messages",
+      "description": "Read and parse Quartus errors/warnings/info from .rpt and .log outputs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": { "type": "string" },
+          "limit": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["project_path"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_read_timing_summary",
+      "description": "Read timing summary information from project output files when present.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": { "type": "string" }
+        },
+        "required": ["project_path"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "quartus_status",
+      "description": "Return server config, tool inventory, and Quartus availability for quick connection checks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ]
+}

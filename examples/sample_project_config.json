@@ -1,0 +1,7 @@
+{
+  "project_name": "lab_counter",
+  "root_path": "C:/Users/Ethan/Projects/quartus",
+  "top_entity": "lab_counter_top",
+  "language": "verilog",
+  "device": ""
+}
