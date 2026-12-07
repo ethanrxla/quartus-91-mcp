@@ -59,9 +59,9 @@ handle_tool("quartus_build", {"project_path": r"C:\path\proj", "mode": "compile"
 | `quartus_new_project(project_name, root_path, top_entity, language, device?)` | Creates `<root_path>/<project_name>/` with `.qpf`, `.qsf`, starter `src/<top_entity>.vhd\|.v` (a 2-input AND) |
 | `quartus_add_source_file(project_path, relative_path, language, contents?)` | Writes the file and adds `VHDL_FILE`/`VERILOG_FILE` to the `.qsf` (idempotent). Without `contents` it writes a stub `new_module` |
 | `quartus_set_top_entity(project_path, top_entity)` | Updates `TOP_LEVEL_ENTITY` |
-| `quartus_build(project_path, mode)` | Writes `<mode>.tcl`, runs `quartus_sh -t`, returns stdout/stderr/returncode |
-| `quartus_read_messages(project_path, limit)` | Parses `.rpt`/`.log` messages |
-| `quartus_read_timing_summary` | Looks for `*.sta.rpt` (see pitfalls) |
+| `quartus_build(project_path, mode)` | `compile` = full flow; `map` / `fit` / `sta` = one stage (run in that order). Writes `<mode>.tcl`, runs `quartus_sh -t`, returns stdout/stderr/returncode |
+| `quartus_read_messages(project_path, limit)` | Errors, critical warnings, warnings, then info from `.rpt`/`.log`, with `source_file`/`line_number` for HDL errors |
+| `quartus_read_timing_summary` | Classic Timing Analyzer (`*.tan.summary`, 9.1's default after `compile`) and TimeQuest (`*.sta.summary`, after `sta`) |
 | `quartus_list_project_files` | Recursive file list (includes `db/`, so it's long after a compile) |
 
 ## Procedure
@@ -77,30 +77,24 @@ handle_tool("quartus_build", {"project_path": r"C:\path\proj", "mode": "compile"
    call `quartus_set_top_entity`; leftover starter files stay registered in the `.qsf`.
 4. `quartus_build(mode="compile")`. A small lab compiles in ~10 s (map, fit, assembler, classic
    timing). `ok` = `returncode == 0`.
-5. On failure, read the errors from `stdout`, lines starting `Error (` e.g.
-   `Error (10482): VHDL error at andgate.vhd(4): object "c" is used but not declared File: ... Line: 4`.
-   The file and line are inside the text (`<file>(<line>)`); fix that line and rebuild.
-   Ignore the trailing summary `Error:` lines ("Full Compilation was unsuccessful ...").
+5. On failure, call `quartus_read_messages` (errors sort first). HDL errors carry `code`,
+   `source_file` and `line_number`, e.g. `Error (10482): VHDL error at FullAdder.vhd(9): object "q"
+   is used but not declared` → line 9. Fix that line and rebuild. Uncoded errors like
+   "Analysis & Synthesis was unsuccessful" are stage summaries, not separate problems.
 6. On success, report: errors/warnings count from `Full Compilation was successful. 0 errors, N warnings`,
-   the worst-case delay from `<project>.tan.summary`, and the outputs (`<project>.sof` for the
+   the worst-case delay from `quartus_read_timing_summary`, and the outputs (`<project>.sof` for the
    Programmer, `.pof`, `.pin`).
 7. Pins (for a real board): Quartus warns `Critical Warning: No exact pin location assignment(s)`.
    No tool sets pins; append `set_location_assignment PIN_XX -to <port>` lines to the `.qsf`
    using the board's pin table from its user manual (never guessed pins), then recompile.
 
 ## Pitfalls (verified against 9.1 SP2 Web Edition)
-- **Only `mode="compile"` works.** `map`, `fit` and `sta` generate `execute_flow -map|-fit|-sta`,
-  which 9.1's `flow` package rejects: the shell exits 3 with only
-  `Error: Evaluation of Tcl script ...map.tcl unsuccessful`. Use `compile` for everything.
-- **`quartus_read_messages` misses most 9.1 messages.** Its regex needs `Severity (code):`.
-  9.1 writes coded messages only for HDL errors (`Error (10482): ...`); warnings and critical warnings
-  are uncoded (`Warning: ...`, `Critical Warning: ...`) and are dropped, so a build with 5 warnings
-  returns `messages: []`. Also its `File "x", Line n` pattern doesn't match 9.1's trailing
-  `File: x Line: n`, so `source_file`/`line_number` are never set. Read `quartus_build`'s stdout or
-  grep the reports: `grep -hE '^(Error|Critical Warning|Warning)' *.rpt`.
-- **`quartus_read_timing_summary` returns nothing on 9.1.** 9.1 runs the Classic Timing Analyzer
-  (`quartus_tan`), which writes `<project>.tan.rpt` / `.tan.summary`, not `*.sta.rpt`. Read
-  `.tan.summary` (`Worst-case tpd`, `Actual Time`, `Failed Paths`).
+- Stage modes need the previous stage: `fit` after `map`, `sta` after `fit`. `compile` does all of
+  it plus the assembler (`.sof`) and the Classic Timing Analyzer.
+- TimeQuest's summary is empty for purely combinational designs with no `.sdc` (no clocks to
+  analyze); use the Classic `tan` worst-case tpd for those.
+- Repos older than the fix in commit "Fix stage builds, 9.1 message and timing parsing" only support
+  `mode="compile"`, drop uncoded warnings and return no timing on 9.1. `git pull` if you see that.
 - `quartus_new_project` overwrites the `.qpf` every time but only adds to an existing `.qsf`;
   re-running it on the same name is safe but won't reset assignments.
 - Builds have a 600 s timeout in `quartus_runner.py`. Fine for labs.

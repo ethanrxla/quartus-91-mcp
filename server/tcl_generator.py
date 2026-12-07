@@ -4,10 +4,20 @@ from pathlib import Path
 
 SUPPORTED_STAGES = {'compile', 'map', 'fit', 'sta'}
 
-_SCRIPT_TEMPLATE = """\
+# Full compile runs the whole flow. Single stages use execute_module: Quartus II
+# 9.1's execute_flow only accepts flow names (-compile, -analysis_and_elaboration,
+# ...), so "execute_flow -map/-fit/-sta" fails before anything runs.
+_FLOW_TEMPLATE = """\
 load_package flow
 project_open {{{project_name}}}
-execute_flow -{stage}
+execute_flow -compile
+project_close
+"""
+
+_MODULE_TEMPLATE = """\
+load_package flow
+project_open {{{project_name}}}
+execute_module -tool {stage}
 project_close
 """
 
@@ -26,6 +36,7 @@ def generate_stage_script(project_dir: Path, project_name: str, stage: str) -> P
 
 def _write_script(project_dir: Path, project_name: str, stage: str) -> Path:
     script_path = project_dir / f'{stage}.tcl'
-    content = _SCRIPT_TEMPLATE.format(project_name=project_name, stage=stage)
+    template = _FLOW_TEMPLATE if stage == 'compile' else _MODULE_TEMPLATE
+    content = template.format(project_name=project_name, stage=stage)
     script_path.write_text(content, encoding='utf-8')
     return script_path
